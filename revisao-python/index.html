@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exemplo de relatório · Revisão de código Python</title>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f6f8;color:#1f2937;line-height:1.6}
+.wrap{max-width:820px;margin:0 auto;padding:28px 20px 60px}
+.demo{background:#111827;color:#fff;font-size:13px;text-align:center;padding:6px}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:21px;margin:34px 0 10px;border-bottom:2px solid #e5e7eb;padding-bottom:6px}
+.meta{color:#6b7280;font-size:14px}
+.card{background:#fff;border-radius:12px;padding:16px 18px;margin:12px 0;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.sem{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.sem div{background:#fff;border-radius:12px;padding:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.sem b{display:block;font-size:15px}.sem span{font-size:28px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;margin-right:6px}
+.alta{background:#fee2e2;color:#b91c1c}.media{background:#fef3c7;color:#b45309}.baixa{background:#dcfce7;color:#15803d}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}
+pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:8px;overflow:auto;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border-radius:12px;overflow:hidden}
+td,th{padding:10px;border-bottom:1px solid #eef0f3;text-align:left;vertical-align:top}
+.small{font-size:13px;color:#6b7280}
+</style>
+</head>
+<body>
+<div class="demo">Exemplo de formato de relatório, feito sobre um projeto fictício. Nenhum código de cliente foi usado.</div>
+<div class="wrap">
+<h1>Relatório de revisão de código</h1>
+<div class="meta">Projeto fictício: “Alerta Casa” · sistema em Python num servidor Linux que lê sensores, mostra um painel web e envia alertas por e-mail e WhatsApp (Twilio) · Acesso: apenas leitura</div>
+
+<h2>1. Resumo em 30 segundos</h2>
+<div class="sem">
+  <div><span>🟡</span><b>Organização</b><small class="small">Funciona, mas tudo está em poucos ficheiros grandes</small></div>
+  <div><span>🔴</span><b>Segurança</b><small class="small">2 pontos para corrigir já</small></div>
+  <div><span>🟡</span><b>Manutenção por outro programador</b><small class="small">Possível, depois de 1–2 dias de arrumação</small></div>
+  <div><span>🟢</span><b>Funcionamento</b><small class="small">Fluxo principal correto</small></div>
+</div>
+<div class="card"><b>Em linguagem simples:</b> o sistema faz o que promete. Há dois riscos que podem expor dados ou deixar de enviar alertas sem ninguém perceber; corrigi-los é rápido. O resto é arrumação que facilita a vida de quem vier mexer depois.</div>
+
+<h2>2. O que corrigir primeiro</h2>
+<div class="card"><span class="tag alta">URGENTE</span><b>Chaves do Twilio escritas dentro do código</b>
+<p>Quem tiver acesso ao código (ou a uma cópia antiga dele) consegue enviar mensagens em nome do serviço e gerar custos.</p>
+<p class="small">Onde: <code>alerts/whatsapp.py</code>, linha 12 · Como resolver: mover para variáveis de ambiente (<code>.env</code> fora do repositório) e trocar as chaves no painel da Twilio. Esforço: ~1 h.</p></div>
+<div class="card"><span class="tag alta">URGENTE</span><b>Se a Twilio falhar, o alerta perde-se em silêncio</b>
+<p>O erro é “engolido” e ninguém fica a saber que a família não foi avisada.</p>
+<pre>try:
+    client.messages.create(...)
+except Exception:
+    pass   # ← o problema está aqui</pre>
+<p class="small">Como resolver: registar o erro, tentar de novo (3 tentativas) e, se falhar, enviar por e-mail como plano B. Esforço: ~2 h.</p></div>
+<div class="card"><span class="tag media">IMPORTANTE</span><b>Painel web sem limite de tentativas de login</b>
+<p class="small">Permite tentar senhas sem parar. Como resolver: limitar tentativas e usar HTTPS. Esforço: ~2 h.</p></div>
+<div class="card"><span class="tag media">IMPORTANTE</span><b>Sem testes automáticos na regra “algo fora do normal”</b>
+<p class="small">É o coração do serviço; uma alteração pode quebrá-la sem aviso. Como resolver: 5–10 testes simples com casos reais anonimizados. Esforço: ~4 h.</p></div>
+<div class="card"><span class="tag baixa">MELHORIA</span><b>Dependências sem versão fixa e sem README de instalação</b>
+<p class="small">Outro programador teria dificuldade em montar o ambiente. Como resolver: <code>requirements.txt</code> com versões e um README de 1 página. Esforço: ~1 h.</p></div>
+
+<h2>3. Outro programador consegue manter isto?</h2>
+<table>
+<tr><th>Pergunta</th><th>Resposta</th></tr>
+<tr><td>O código é legível?</td><td>Sim, nomes claros; funções longas em 2 ficheiros.</td></tr>
+<tr><td>Existe documentação?</td><td>Não. Recomendo README + diagrama simples.</td></tr>
+<tr><td>Dá para instalar do zero?</td><td>Só com ajuda de quem escreveu. Resolve-se com o item 5.</td></tr>
+<tr><td>Depende de uma pessoa?</td><td>Hoje sim (chaves e configurações só no servidor). Após as correções, não.</td></tr>
+</table>
+
+<h2>4. Plano sugerido</h2>
+<div class="card"><ol>
+<li><b>Semana 1:</b> os 2 itens urgentes.</li>
+<li><b>Semana 2:</b> login do painel e testes da regra principal.</li>
+<li><b>Depois:</b> README, versões das dependências e pequenas melhorias contínuas.</li>
+</ol></div>
+<p class="small">Formato de entrega: este relatório (PDF ou página), em português, com cada ponto explicado sem jargão e uma conversa por escrito para tirar dúvidas.</p>
+</div>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo · Controle de pedidos e estoque</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1f2328;--mut:#6b7280;--pri:#7c3aed;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--line:#e5e7eb}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--pri);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+header b{font-size:17px}header small{opacity:.85}
+.banner{background:#fef3c7;color:#92400e;font-size:13px;padding:8px 16px;text-align:center}
+nav{display:flex;gap:4px;padding:8px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{flex:1;min-width:90px;border:0;background:none;padding:10px;border-radius:8px;font-size:14px;color:var(--mut);cursor:pointer}
+nav button.on{background:#ede9fe;color:var(--pri);font-weight:600}
+main{max-width:900px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi b{display:block;font-size:22px;margin-top:4px}.kpi span{color:var(--mut);font-size:13px}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.prod{display:flex;gap:12px;align-items:center}.prod .ph{width:48px;height:48px;border-radius:10px;display:grid;place-items:center;font-size:24px;background:#f3f4f6}
+.tag{font-size:12px;padding:3px 8px;border-radius:99px;background:#f3f4f6;color:var(--mut)}
+.tag.novo{background:#dbeafe;color:#1d4ed8}.tag.pago{background:#dcfce7;color:#15803d}.tag.enviado{background:#fef3c7;color:#b45309}.tag.entregue{background:#e5e7eb;color:#374151}
+.tag.low{background:#fee2e2;color:var(--bad)}
+input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff}
+label{font-size:13px;color:var(--mut);display:block;margin:8px 0 4px}
+.btn{border:0;background:var(--pri);color:#fff;padding:10px 14px;border-radius:8px;font-size:14px;cursor:pointer}
+.btn.sec{background:#f3f4f6;color:var(--ink)}.btn.sm{padding:6px 10px;font-size:13px}
+.alert{background:#fee2e2;color:#991b1b;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.err{color:var(--bad);font-size:14px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+.login{max-width:360px;margin:60px auto}
+.hide{display:none}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.3s}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="banner">Demonstração com dados fictícios. Tudo fica salvo só neste navegador. <a href="#" onclick="resetar();return false">Recomeçar a demo</a></div>
+
+<section id="telaLogin" class="login card">
+  <h2 style="margin-top:0">Entrar</h2>
+  <p style="color:var(--mut);font-size:14px">Acessos de teste: <b>dona</b> / <b>1234</b> ou <b>funcionaria</b> / <b>1234</b></p>
+  <label>Usuário</label><input id="lu" autocomplete="username">
+  <label>Senha</label><input id="ls" type="password" autocomplete="current-password">
+  <div id="lerr" class="err"></div>
+  <p><button class="btn" style="width:100%" onclick="entrar()">Entrar</button></p>
+</section>
+
+<div id="app" class="hide">
+<header><div><b>Minha Loja</b><br><small id="quem"></small></div><button class="btn sec sm" onclick="sair()">Sair</button></header>
+<nav>
+  <button data-t="resumo" class="on">Resumo</button>
+  <button data-t="pedidos">Pedidos</button>
+  <button data-t="novo">+ Pedido</button>
+  <button data-t="produtos">Produtos</button>
+</nav>
+<main>
+  <section id="t-resumo"></section>
+  <section id="t-pedidos" class="hide"></section>
+  <section id="t-novo" class="hide"></section>
+  <section id="t-produtos" class="hide"></section>
+</main>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+const USERS={dona:{nome:'Dona da loja',senha:'1234',admin:true},funcionaria:{nome:'Funcionária',senha:'1234',admin:false}};
+const STATUS=['novo','pago','enviado','entregue'];
+const PAGTO=['Pix','Cartão de crédito','Cartão de débito','Dinheiro'];
+const LIMITE=3; // alerta de estoque baixo
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const hoje=new Date();
+function seed(){
+  const p=[
+    {id:1,nome:'Camiseta básica',foto:'👕',tamanho:'M',cor:'Branca',preco:59.9,estoque:14},
+    {id:2,nome:'Camiseta básica',foto:'👕',tamanho:'G',cor:'Preta',preco:59.9,estoque:2},
+    {id:3,nome:'Calça jeans reta',foto:'👖',tamanho:'40',cor:'Azul',preco:149.9,estoque:8},
+    {id:4,nome:'Vestido midi',foto:'👗',tamanho:'P',cor:'Verde',preco:189.9,estoque:5},
+    {id:5,nome:'Jaqueta jeans',foto:'🧥',tamanho:'M',cor:'Azul claro',preco:229.9,estoque:1},
+    {id:6,nome:'Saia plissada',foto:'👗',tamanho:'M',cor:'Bege',preco:119.9,estoque:6}];
+  const d=n=>{const x=new Date(hoje);x.setDate(Math.max(1,hoje.getDate()-n));return x.toISOString()};
+  const o=[
+    {id:101,cliente:'Ana Souza',itens:[{pid:1,q:2},{pid:3,q:1}],pagto:'Pix',status:'entregue',data:d(9)},
+    {id:102,cliente:'Bruna Lima',itens:[{pid:4,q:1}],pagto:'Cartão de crédito',status:'enviado',data:d(5)},
+    {id:103,cliente:'Carla Mendes',itens:[{pid:6,q:1},{pid:1,q:1}],pagto:'Pix',status:'pago',data:d(2)},
+    {id:104,cliente:'Daniela Rocha',itens:[{pid:5,q:1}],pagto:'Dinheiro',status:'novo',data:d(0)}];
+  return {produtos:p,pedidos:o,seq:{p:7,o:105}};
+}
+let db=JSON.parse(localStorage.getItem('demo-loja')||'null')||seed();
+const salvar=()=>localStorage.setItem('demo-loja',JSON.stringify(db));
+let user=sessionStorage.getItem('demo-user');
+const prod=id=>db.produtos.find(p=>p.id===id);
+const totalPed=o=>o.itens.reduce((s,i)=>s+(prod(i.pid)?.preco||0)*i.q,0);
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2200)}
+function resetar(){localStorage.removeItem('demo-loja');db=seed();salvar();if(user)render();toast('Demo reiniciada')}
+
+function entrar(){const u=lu.value.trim().toLowerCase(),s=ls.value;
+  if(USERS[u]&&USERS[u].senha===s){user=u;sessionStorage.setItem('demo-user',u);abrir()}else lerr.textContent='Usuário ou senha incorretos.'}
+function sair(){sessionStorage.removeItem('demo-user');user=null;app.classList.add('hide');telaLogin.classList.remove('hide')}
+function abrir(){telaLogin.classList.add('hide');app.classList.remove('hide');quem.textContent=USERS[user].nome+(USERS[user].admin?' · administradora':'');render()}
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>aba(b.dataset.t));
+function aba(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  ['resumo','pedidos','novo','produtos'].forEach(x=>document.getElementById('t-'+x).classList.toggle('hide',x!==t));render()}
+
+function alertas(){const low=db.produtos.filter(p=>p.estoque<=LIMITE);
+  return low.length?`<div class="alert">⚠️ Estoque acabando: ${low.map(p=>`${p.nome} ${p.tamanho}/${p.cor} (${p.estoque})`).join(', ')}</div>`:''}
+
+function render(){
+  const mes=db.pedidos.filter(o=>{const d=new Date(o.data);return d.getMonth()===hoje.getMonth()&&d.getFullYear()===hoje.getFullYear()});
+  const vendido=mes.filter(o=>o.status!=='novo').reduce((s,o)=>s+totalPed(o),0);
+  const pend=db.pedidos.filter(o=>o.status!=='entregue');
+  const rank={};mes.forEach(o=>o.itens.forEach(i=>rank[i.pid]=(rank[i.pid]||0)+i.q));
+  const top=Object.entries(rank).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  document.getElementById('t-resumo').innerHTML=alertas()+`
+   <h3>Resumo de ${hoje.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</h3>
+   <div class="grid">
+    <div class="card kpi"><span>Total vendido (pagos)</span><b>${brl(vendido)}</b></div>
+    <div class="card kpi"><span>Pedidos no mês</span><b>${mes.length}</b></div>
+    <div class="card kpi"><span>Pedidos pendentes</span><b>${pend.length}</b></div>
+   </div>
+   <div class="card"><b>Mais vendidos</b><table>${top.map(([id,q])=>{const p=prod(+id);return `<tr><td>${p.foto} ${p.nome} ${p.tamanho}/${p.cor}</td><td>${q} un.</td></tr>`}).join('')||'<tr><td>Nenhuma venda ainda</td></tr>'}</table></div>
+   <div class="card"><b>Pendentes</b><table>${pend.map(o=>`<tr><td>#${o.id} ${o.cliente}</td><td><span class="tag ${o.status}">${o.status}</span></td><td>${brl(totalPed(o))}</td></tr>`).join('')}</table></div>`;
+
+  document.getElementById('t-pedidos').innerHTML=alertas()+`<h3>Pedidos</h3>`+[...db.pedidos].reverse().map(o=>`
+   <div class="card"><div class="row"><b>#${o.id} · ${o.cliente}</b><span class="tag ${o.status}">${o.status}</span></div>
+   <div style="color:var(--mut);font-size:13px;margin:6px 0">${new Date(o.data).toLocaleDateString('pt-BR')} · ${o.pagto}</div>
+   ${o.itens.map(i=>{const p=prod(i.pid);return `<div style="font-size:14px">${i.q}× ${p.nome} ${p.tamanho}/${p.cor}</div>`}).join('')}
+   <div class="row" style="margin-top:8px"><b>${brl(totalPed(o))}</b>
+   ${o.status!=='entregue'?`<button class="btn sm" onclick="avancar(${o.id})">Marcar como ${STATUS[STATUS.indexOf(o.status)+1]}</button>`:''}</div></div>`).join('');
+
+  const opts=db.produtos.map(p=>`<option value="${p.id}" ${p.estoque<1?'disabled':''}>${p.nome} ${p.tamanho}/${p.cor} · ${brl(p.preco)} · estoque ${p.estoque}</option>`).join('');
+  document.getElementById('t-novo').innerHTML=`<h3>Novo pedido</h3><div class="card">
+   <label>Cliente</label><input id="nc" placeholder="Nome da cliente">
+   <div id="itens"></div><button class="btn sec sm" style="margin-top:8px" onclick="addItem()">+ Adicionar item</button>
+   <label>Forma de pagamento</label><select id="np">${PAGTO.map(x=>`<option>${x}</option>`).join('')}</select>
+   <div id="nerr" class="err"></div><p><button class="btn" onclick="criarPedido()">Salvar pedido e dar baixa no estoque</button></p></div>`;
+  window._opts=opts;addItem();
+
+  document.getElementById('t-produtos').innerHTML=alertas()+`<h3>Produtos</h3>`+db.produtos.map(p=>`
+   <div class="card row"><div class="prod"><div class="ph">${p.foto}</div><div><b>${p.nome}</b><br><span style="font-size:13px;color:var(--mut)">Tam. ${p.tamanho} · ${p.cor} · ${brl(p.preco)}</span></div></div>
+   <div><span class="tag ${p.estoque<=LIMITE?'low':''}">${p.estoque} em estoque</span>
+   ${USERS[user].admin?` <button class="btn sec sm" onclick="repor(${p.id})">+ Repor</button>`:''}</div></div>`).join('')+
+   (USERS[user].admin?`<div class="card"><b>Cadastrar produto</b>
+   <label>Nome</label><input id="pn"><div class="grid"><div><label>Tamanho</label><input id="pt"></div><div><label>Cor</label><input id="pc"></div>
+   <div><label>Preço (R$)</label><input id="pp" type="number" step="0.01"></div><div><label>Estoque</label><input id="pe" type="number"></div></div>
+   <label>Foto</label><input type="file" accept="image/*" disabled title="Na versão final a foto é enviada para o servidor"><small style="color:var(--mut)">Upload de foto ativo na versão final.</small>
+   <div id="perr" class="err"></div><p><button class="btn" onclick="criarProduto()">Salvar produto</button></p></div>`:'<p style="color:var(--mut);font-size:13px">Cadastro e reposição de produtos: só a administradora.</p>');
+}
+function addItem(){const d=document.createElement('div');d.className='grid';d.style.marginTop='8px';
+  d.innerHTML=`<div style="grid-column:span 3"><label>Produto</label><select class="ip">${window._opts}</select></div><div><label>Qtd.</label><input class="iq" type="number" min="1" value="1"></div>`;
+  document.getElementById('itens').appendChild(d)}
+function criarPedido(){const c=nc.value.trim();if(!c)return nerr.textContent='Informe a cliente.';
+  const itens=[...document.querySelectorAll('#itens .grid')].map(g=>({pid:+g.querySelector('.ip').value,q:+g.querySelector('.iq').value})).filter(i=>i.q>0);
+  const soma={};itens.forEach(i=>soma[i.pid]=(soma[i.pid]||0)+i.q);
+  for(const [id,q] of Object.entries(soma)){const p=prod(+id);if(q>p.estoque)return nerr.textContent=`Sem estoque suficiente de ${p.nome} ${p.tamanho}/${p.cor} (tem ${p.estoque}).`}
+  Object.entries(soma).forEach(([id,q])=>prod(+id).estoque-=q);
+  db.pedidos.push({id:db.seq.o++,cliente:c,itens,pagto:np.value,status:'novo',data:new Date().toISOString()});salvar();
+  toast('Pedido salvo e estoque atualizado');aba('pedidos')}
+function avancar(id){const o=db.pedidos.find(x=>x.id===id);o.status=STATUS[STATUS.indexOf(o.status)+1];salvar();toast('Status: '+o.status);render()}
+function repor(id){const n=+prompt('Quantas unidades chegaram?','5');if(n>0){prod(id).estoque+=n;salvar();render();toast('Estoque reposto')}}
+function criarProduto(){const n=pn.value.trim(),pr=+pp.value,e=+pe.value;if(!n||!(pr>0)||!(e>=0))return perr.textContent='Preencha nome, preço e estoque.';
+  db.produtos.push({id:db.seq.p++,nome:n,foto:'🏷️',tamanho:pt.value||'Único',cor:pc.value||'-',preco:pr,estoque:e});salvar();toast('Produto cadastrado');render()}
+if(user&&USERS[user])abrir();
+</script>
+</body>
+</html>
