@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laudos veterinários · demonstração</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff5f3;color:#173530;font:16px/1.5 system-ui}main{max-width:900px;margin:auto;padding:40px 20px}h1,h2,p{margin-top:0}header{margin-bottom:24px}section{padding:24px;background:white;border-radius:16px;margin-bottom:16px;border:1px solid #c8ddd7}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:16px}label{display:grid;gap:5px;font-weight:600}input,select,textarea,button{font:inherit;padding:9px;border:1px solid #72968a;border-radius:8px;color:#173530;background:white}textarea{min-height:84px}button{background:#126653;color:white;border:0;padding:10px 16px;cursor:pointer}pre{white-space:pre-wrap;font:inherit}small{color:#435f59}@media print{body{background:white}main{padding:0}header,#editor,#history{display:none}section{border:0}}
+</style>
+</head>
+<body><main>
+<header><h1>Laudos veterinários</h1><p>Demonstração com pacientes e parâmetros fictícios.</p></header>
+<section id="editor"><h2>Emitir laudo</h2>
+<form id="report">
+<div class="grid"><label>Paciente<select id="patient"><option value="luna">Luna · canino · adulta</option><option value="nico">Nico · felino · filhote</option></select></label><label>Veterinário solicitante<input id="requester" value="Clínica Exemplo" required></label></div>
+<p id="reference" aria-live="polite"></p>
+<label>Observações<textarea id="notes" placeholder="Observações do exame demonstrativo"></textarea></label>
+<p></p><button>Gerar laudo de exemplo</button>
+</form></section>
+<section id="preview" hidden><h2>Laudo de exemplo</h2><pre id="document"></pre><button id="print" type="button">Imprimir ou salvar PDF</button></section>
+<section id="history"><h2>Histórico da sessão</h2><label>Buscar por animal, tutor ou veterinário<input id="search" type="search"></label><ul id="results"></ul><small>O histórico da demonstração é apagado ao fechar a página.</small></section>
+</main><script>
+const patients = {
+  luna: { name: 'Luna', tutor: 'Tutor A', group: 'Canino / adulto', reference: 'Referência de exemplo A' },
+  nico: { name: 'Nico', tutor: 'Tutor B', group: 'Felino / filhote', reference: 'Referência de exemplo B' },
+};
+const field = (id) => document.getElementById(id);
+const reports = [];
+function showReference() {
+  const patient = patients[field('patient').value];
+  field('reference').textContent = patient.group + ' · ' + patient.reference;
+}
+function showHistory() {
+  const query = field('search').value.trim().toLocaleLowerCase('pt-BR');
+  field('results').replaceChildren(...reports.filter((title) => title.toLocaleLowerCase('pt-BR').includes(query)).map((title) => {
+    const item = document.createElement('li');
+    item.textContent = title;
+    return item;
+  }));
+}
+field('report').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const patient = patients[field('patient').value];
+  const requester = field('requester').value.trim();
+  reports.unshift([patient.name, patient.tutor, requester].join(' · '));
+  field('document').textContent = [
+    'Demonstração — sem validade clínica', 'Paciente: ' + patient.name, 'Tutor: ' + patient.tutor,
+    'Solicitante: ' + requester, 'Espécie e faixa: ' + patient.group, patient.reference,
+    'Observações: ' + field('notes').value, '', 'Assinatura: ____________________',
+  ].join('\n');
+  field('preview').hidden = false;
+  showHistory();
+});
+field('patient').addEventListener('change', showReference);
+field('search').addEventListener('input', showHistory);
+field('print').addEventListener('click', () => window.print());
+showReference();
+</script></body></html>
