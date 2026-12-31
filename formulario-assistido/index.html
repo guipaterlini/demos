@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conferência de inscrição · demonstração</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#152536;background:#edf3f7}
+main{max-width:640px;margin:8vh auto;padding:clamp(18px,5vw,42px);background:white;border:1px solid #ccdce6;border-radius:20px}
+h1{font-size:clamp(1.6rem,5vw,2.5rem);letter-spacing:-.04em}
+fieldset{margin:1.3rem 0;border:1px solid #ccdce6;border-radius:12px;padding:1rem}
+legend{font-weight:700} label{display:block;margin:.7rem 0}
+input[type=text]{display:block;box-sizing:border-box;width:100%;padding:.65rem;margin-top:.35rem;border:1px solid #8da0ae;border-radius:6px}
+button{padding:.7rem 1rem;border:0;border-radius:8px;background:#12496a;color:white;font:inherit;font-weight:650;cursor:pointer}
+button:disabled{opacity:.45;cursor:default} #feedback{min-height:1.5em} small{color:#425568}
+</style>
+<main>
+  <small>Ambiente simulado · dados fictícios</small>
+  <h1>Conferência de inscrição</h1>
+  <button type="button" id="fill">Preencher exemplo</button>
+  <fieldset>
+    <legend>Dados da simulação</legend>
+    <label>Solicitante <input type="text" id="applicant" autocomplete="off"></label>
+    <label>Fiador <input type="text" id="guarantor" autocomplete="off"></label>
+    <label><input type="checkbox" id="documents"> Associar documentos fictícios às duas pessoas</label>
+  </fieldset>
+  <button type="button" id="review">Conferir campos</button>
+  <p id="feedback" aria-live="polite"></p>
+  <button type="button" id="confirm" disabled>Confirmar simulação</button>
+</main>
+<script>
+const applicant = document.querySelector('#applicant');
+const guarantor = document.querySelector('#guarantor');
+const documents = document.querySelector('#documents');
+const feedback = document.querySelector('#feedback');
+const confirmButton = document.querySelector('#confirm');
+
+function invalidateReview() {
+  confirmButton.disabled = true;
+  feedback.textContent = 'Campos alterados. Faça a conferência antes de confirmar.';
+}
+
+document.querySelector('fieldset').addEventListener('input', invalidateReview);
+document.querySelector('#fill').addEventListener('click', () => {
+  applicant.value = 'Pessoa Solicitante A';
+  guarantor.value = 'Pessoa Fiadora B';
+  documents.checked = true;
+  invalidateReview();
+});
+document.querySelector('#review').addEventListener('click', () => {
+  const missing = [];
+  if (!applicant.value.trim()) missing.push('solicitante');
+  if (!guarantor.value.trim()) missing.push('fiador');
+  if (!documents.checked) missing.push('documentos');
+  confirmButton.disabled = missing.length > 0;
+  feedback.textContent = missing.length
+    ? 'Confira os campos: ' + missing.join(', ') + '.'
+    : 'Campos completos. Revise as informações e confirme quando estiver pronto.';
+});
+confirmButton.addEventListener('click', () => {
+  confirmButton.disabled = true;
+  feedback.textContent = 'Simulação confirmada no navegador. Nenhum dado foi transmitido.';
+});
+</script>
