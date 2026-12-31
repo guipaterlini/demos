@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Conciliação de maquininha · exemplo fictício</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#17263a;background:#eef2f6}
+main{max-width:860px;margin:4vh auto;padding:clamp(16px,4vw,36px);background:#fff;border:1px solid #d3dde7;border-radius:16px}
+h1{margin:.2em 0;font-size:clamp(1.4rem,4vw,2rem)} h2{font-size:1.1rem;margin-top:1.8em}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.card{border:1px solid #d3dde7;border-radius:10px;padding:12px}.card b{display:block;font-size:1.35rem}
+.alerta{background:#fff4e5;border-color:#e3a84a}
+.tab{overflow-x:auto} table{border-collapse:collapse;width:100%;font-size:.92rem} th,td{border-bottom:1px solid #e2e9f0;padding:8px;text-align:left} td.v,th.v{text-align:right;white-space:nowrap}
+small{color:#4b5d73}
+</style>
+<main>
+<small>Exemplo com dados inteiramente fictícios, sem vínculo com cliente real ou com o Mercado Pago.</small>
+<h1>Conciliação: vendas da maquininha x extrato</h1>
+<p>Loja exemplo · semana de 01 a 07 de um mês fictício</p>
+<div class="cards" id="cards"></div>
+<h2>Saídas do extrato, uma a uma</h2>
+<div class="tab"><table><thead><tr><th>Dia</th><th>Lançamento no extrato</th><th>Natureza</th><th>Evidência</th><th class="v">Valor</th></tr></thead><tbody id="saidas"></tbody></table></div>
+<h2>O que fazer com o que não tem origem</h2>
+<ol><li>Pedir à plataforma, por escrito, o comprovante e o motivo de cada débito marcado como "Sem origem".</li><li>Anexar a linha do extrato, o relatório de vendas do dia e o protocolo do atendimento.</li><li>Conferir a resposta e atualizar o relatório antes de contestar formalmente.</li></ol>
+<p><small>Limite da análise: "sem origem" quer dizer que os arquivos recebidos não explicam o débito. Não é prova de cobrança indevida.</small></p>
+</main>
+<script>
+const vendasBrutas=4820.00, liquidoEsperado=4691.86;
+const S=[
+["02","Tarifa de recebimento","Taxa","Bate com a taxa no relatório de vendas",128.14,1],
+["03","Devolução de pagamento","Estorno","Venda cancelada no relatório",85.00,1],
+["04","Transferência enviada","Transferência","Comprovante para conta da própria loja",3000.00,1],
+["05","Débito diverso","Sem origem","Nenhuma venda, taxa ou pedido correspondente",214.90,0],
+["06","Retenção de valor","Bloqueio","Aparece no extrato sem aviso nos arquivos",160.00,0],
+["07","Débito diverso","Sem origem","Sem documento correspondente",39.90,0]];
+const f=n=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const soma=a=>a.reduce((t,x)=>t+x[4],0);
+const cards=[["Vendas brutas",vendasBrutas],["Líquido esperado após taxas",liquidoEsperado],["Saídas explicadas",soma(S.filter(x=>x[5]))],["A esclarecer",soma(S.filter(x=>!x[5])),1]];
+document.getElementById("cards").innerHTML=cards.map(c=>`<div class="card${c[2]?" alerta":""}">${c[0]}<b>${f(c[1])}</b></div>`).join("");
+document.getElementById("saidas").innerHTML=S.map(x=>`<tr${x[5]?"":' class="alerta"'}><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td><td>${x[3]}</td><td class="v">${f(x[4])}</td></tr>`).join("");
+</script>
+</html>
